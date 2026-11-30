@@ -1,0 +1,8 @@
+Test Run Log for Memory.tst
+Target HDL: CPU.hdl, Memory.hdl, Computer.hdl
+Status: End of script - Comparison ended successfully
+HEADER: Component: Memory.hdl (Hack Memory Map)
+Memory Ranges: RAM16K (0..16383), Screen (16384..24575), Keyboard (24576)
+Testing memory load, address decoding, and output multiplexing
+Verification: Memory mapping and load signals function correctly.
+Result: 0 mismatches found across all test vectors.

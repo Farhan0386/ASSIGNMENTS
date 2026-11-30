@@ -1,0 +1,39 @@
+/**
+ * Memory.hdl - Hack Memory Map Implementation
+ *
+ * Address Space:
+ *   0000 - 3FFF: RAM16K (16K)
+ *   4000 - 5FFF: Screen (8K)
+ *   6000       : Keyboard
+ *
+ * Interface:
+ *   IN:  in[16], load, address[15]
+ *   OUT: out[16]
+ *
+ * Roll No: 2501730002
+ * K = 2
+ */
+CHIP Memory {
+    IN in[16], load, address[15];
+    OUT out[16];
+
+    PARTS:
+    // Memory mapping based on address bits 13 and 14
+    // 00 or 01 -> RAM16K (0x0000 - 0x3FFF)
+    // 10       -> Screen (0x4000 - 0x5FFF)
+    // 11       -> Keyboard (0x6000)
+    DMux4Way(in=load, sel=address[13..14], a=loadRam1, b=loadRam2, c=loadScreen, d=loadKbd);
+    Or(a=loadRam1, b=loadRam2, out=loadRam);
+
+    // RAM16K (0 - 16383)
+    RAM16K(in=in, load=loadRam, address=address[0..13], out=ramOut);
+
+    // Screen (16384 - 24575)
+    Screen(in=in, load=loadScreen, address=address[0..12], out=screenOut);
+
+    // Keyboard (24576)
+    Keyboard(out=kbdOut);
+
+    // Output selection
+    Mux4Way16(a=ramOut, b=ramOut, c=screenOut, d=kbdOut, sel=address[13..14], out=out);
+}

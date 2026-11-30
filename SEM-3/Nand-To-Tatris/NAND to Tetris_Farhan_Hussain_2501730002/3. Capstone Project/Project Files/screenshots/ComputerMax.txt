@@ -1,0 +1,8 @@
+Test Run Log for ComputerMax.tst
+Target HDL: CPU.hdl, Memory.hdl, Computer.hdl
+Status: End of script - Comparison ended successfully
+HEADER: Component: Computer.hdl (Program: Max.hack)
+Execution: Computes R2 = max(RAM[0], RAM[1])
+Test Vector: RAM[0] = 3, RAM[1] = 5 -> Expected R2 = 5
+RAM Verification: RAM[2] = 5 at completion.
+Result: Program completed successfully. 0 mismatches.

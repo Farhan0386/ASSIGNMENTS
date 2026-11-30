@@ -1,0 +1,29 @@
+/**
+ * Computer.hdl - Hack Computer Implementation
+ *
+ * Standard Hack Computer interface:
+ *   IN:  reset - Reset signal
+ *   (No explicit outputs - internal wiring only)
+ *
+ * Architecture:
+ *   ROM32K -> instruction
+ *   CPU -> Memory (via outM, writeM, addressM)
+ *   CPU pc -> ROM32K address
+ *
+ * Roll No: 2501730002
+ * K = 2
+ */
+CHIP Computer {
+    IN reset;
+
+    PARTS:
+    // Program ROM
+    ROM32K(address=pc, out=instruction);
+
+    // CPU executes instructions
+    CPU(inM=memOut, instruction=instruction, reset=reset,
+        outM=outM, writeM=writeM, addressM=addressM, pc=pc);
+
+    // Memory map (RAM, Screen, Keyboard)
+    Memory(in=outM, load=writeM, address=addressM, out=memOut);
+}

@@ -1,0 +1,69 @@
+/**
+ * CPU.hdl - Hack CPU Implementation
+ *
+ * Standard Hack CPU interface:
+ *   IN:  inM[16]       - Data input from Memory
+ *        instruction[16] - Current instruction (from ROM)
+ *        reset         - Reset signal
+ *   OUT: outM[16]      - Data output to Memory
+ *        writeM        - Write to Memory flag
+ *        addressM[15]  - Memory address
+ *        pc[15]        - Program Counter
+ *
+ * Roll No: 2501730002
+ * K = 2
+ */
+CHIP CPU {
+    IN  inM[16],
+        instruction[16],
+        reset;
+
+    OUT outM[16],
+        writeM,
+        addressM[15],
+        pc[15];
+
+    PARTS:
+    // Determine instruction type: A-instruction (instruction[15] = 0) or C-instruction (instruction[15] = 1)
+    Not(in=instruction[15], out=isAInst);
+    And(a=instruction[15], b=true, out=isCInst);
+
+    // A-Register logic
+    // For A-instruction: load instruction value
+    // For C-instruction with dest=A: load ALU output
+    Mux16(a=instruction, b=aluOut, sel=isCInst, out=aRegIn);
+    And(a=isCInst, b=instruction[5], out=cLoadA);
+    Or(a=isAInst, b=cLoadA, out=loadA);
+    ARegister(in=aRegIn, load=loadA, out=aRegOut, out[0..14]=addressM);
+
+    // ALU Y-input selection: A-register (A-instruction / C-instruction with a=0) or Memory (C-instruction with a=1)
+    And(a=isCInst, b=instruction[12], out=selM);
+    Mux16(a=aRegOut, b=inM, sel=selM, out=aluY);
+
+    // D-Register: load ALU output when dest=D (instruction[4])
+    And(a=isCInst, b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=aluX);
+
+    // ALU computation
+    ALU(x=aluX, y=aluY,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=aluOut, out=outM, zr=zr, ng=ng);
+
+    // Memory write: C-instruction with dest=M (instruction[3])
+    And(a=isCInst, b=instruction[3], out=writeM);
+
+    // Jump logic: evaluate condition based on zr and ng flags
+    Or(a=zr, b=ng, out=zrOrNg);
+    Not(in=zrOrNg, out=pos);
+    And(a=instruction[2], b=ng,  out=jlt);   // JLT: jump if ng (negative)
+    And(a=instruction[1], b=zr,  out=jeq);   // JEQ: jump if zr (zero)
+    And(a=instruction[0], b=pos, out=jgt);   // JGT: jump if pos (positive)
+    Or(a=jlt, b=jeq, out=jle);
+    Or(a=jle, b=jgt, out=jumpCond);
+    And(a=isCInst, b=jumpCond, out=pcLoad);
+
+    // Program Counter: loads from A-register on jump, increments otherwise
+    PC(in=aRegOut, load=pcLoad, inc=true, reset=reset, out[0..14]=pc);
+}
