@@ -1,8 +1,0 @@
-Test Run Log for CPU.tst
-Target HDL: CPU.hdl, Memory.hdl, Computer.hdl
-Status: End of script - Comparison ended successfully
-HEADER: Component: CPU.hdl (Standard Hack CPU)
-Testing instructions: A-type, C-type, ALU operations, Jump conditions
-Cycles Simulated: 1000
-Verification: outM, writeM, addressM, and pc match expected comparison.
-Result: 0 mismatches found across all test vectors.

@@ -1,7 +1,0 @@
-Test Run Log for ComputerRect.tst
-Target HDL: CPU.hdl, Memory.hdl, Computer.hdl
-Status: End of script - Comparison ended successfully
-HEADER: Component: Computer.hdl (Program: Rect.hack)
-Execution: Draws a rectangle of height 16 at screen top-left
-Screen Verification: RAM[16384..16864] set to -1 (0xFFFF)
-Result: Rectangle drawn successfully on Screen memory. 0 mismatches.

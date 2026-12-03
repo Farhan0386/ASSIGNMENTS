@@ -1,69 +1,85 @@
-/**
- * CPU.hdl - Hack CPU Implementation
- *
- * Standard Hack CPU interface:
- *   IN:  inM[16]       - Data input from Memory
- *        instruction[16] - Current instruction (from ROM)
- *        reset         - Reset signal
- *   OUT: outM[16]      - Data output to Memory
- *        writeM        - Write to Memory flag
- *        addressM[15]  - Memory address
- *        pc[15]        - Program Counter
- *
- * Roll No: 2501730002
- * K = 2
- */
-CHIP CPU {
-    IN  inM[16],
-        instruction[16],
-        reset;
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+// File name: projects/05/CPU.hdl
 
-    OUT outM[16],
-        writeM,
-        addressM[15],
-        pc[15];
+/**
+ * The Hack CPU (Central Processing unit), consisting of an ALU,
+ * two registers named A and D, and a program counter named PC.
+ * The CPU is designed to fetch and execute instructions written in 
+ * the Hack machine language. In particular, functions as follows:
+ * Executes the inputted instruction according to the Hack machine 
+ * language specification. The D and A in the language specification
+ * refer to CPU-resident registers, while M refers to the external
+ * memory location addressed by A, i.e. to Memory[A]. The inM input 
+ * holds the value of this location. If the current instruction needs 
+ * to write a value to M, the value is placed in outM, the address 
+ * of the target location is placed in the addressM output, and the 
+ * writeM control bit is asserted. (When writeM==0, any value may 
+ * appear in outM). The outM and writeM outputs are combinational: 
+ * they are affected instantaneously by the execution of the current 
+ * instruction. The addressM and pc outputs are clocked: although they 
+ * are affected by the execution of the current instruction, they commit 
+ * to their new values only in the next time step. If reset==1 then the 
+ * CPU jumps to address 0 (i.e. pc is set to 0 in next time step) rather 
+ * than to the address resulting from executing the current instruction. 
+ */
+
+CHIP CPU {
+
+    IN  inM[16],         // M value input  (M = contents of RAM[A])
+        instruction[16], // Instruction for execution
+        reset;           // Signals whether to re-start the current
+                         // program (reset==1) or continue executing
+                         // the current program (reset==0).
+
+    OUT outM[16],        // M value output
+        writeM,          // Write to M? 
+        addressM[15],    // Address in data memory (of M)
+        pc[15];          // address of next instruction
 
     PARTS:
-    // Determine instruction type: A-instruction (instruction[15] = 0) or C-instruction (instruction[15] = 1)
-    Not(in=instruction[15], out=isAInst);
-    And(a=instruction[15], b=true, out=isCInst);
+    // Decode instruction type: instruction[15] == 0 -> A-instruction, 1 -> C-instruction
+    Not(in=instruction[15], out=isA);
+    Not(in=isA, out=isC);
 
-    // A-Register logic
-    // For A-instruction: load instruction value
-    // For C-instruction with dest=A: load ALU output
-    Mux16(a=instruction, b=aluOut, sel=isCInst, out=aRegIn);
-    And(a=isCInst, b=instruction[5], out=cLoadA);
-    Or(a=isAInst, b=cLoadA, out=loadA);
-    ARegister(in=aRegIn, load=loadA, out=aRegOut, out[0..14]=addressM);
+    // Mux before ARegister: load ALU output if C-instruction and d1 (instruction[5])
+    And(a=isC, b=instruction[5], out=aluToA);
+    Mux16(a=instruction, b=aluOut, sel=aluToA, out=aIn);
 
-    // ALU Y-input selection: A-register (A-instruction / C-instruction with a=0) or Memory (C-instruction with a=1)
-    And(a=isCInst, b=instruction[12], out=selM);
-    Mux16(a=aRegOut, b=inM, sel=selM, out=aluY);
+    // Load ARegister on A-instruction or C-instruction with d1=1
+    Or(a=isA, b=aluToA, out=loadA);
+    ARegister(in=aIn, load=loadA, out=aOut, out[0..14]=addressM);
 
-    // D-Register: load ALU output when dest=D (instruction[4])
-    And(a=isCInst, b=instruction[4], out=loadD);
-    DRegister(in=aluOut, load=loadD, out=aluX);
+    // Select between ARegister and inM based on 'a' bit (instruction[12])
+    Mux16(a=aOut, b=inM, sel=instruction[12], out=amOut);
+
+    // Load DRegister on C-instruction with d2 (instruction[4])
+    And(a=isC, b=instruction[4], out=loadD);
+    DRegister(in=aluOut, load=loadD, out=dOut);
 
     // ALU computation
-    ALU(x=aluX, y=aluY,
+    ALU(x=dOut, y=amOut,
         zx=instruction[11], nx=instruction[10],
         zy=instruction[9],  ny=instruction[8],
         f=instruction[7],   no=instruction[6],
         out=aluOut, out=outM, zr=zr, ng=ng);
 
-    // Memory write: C-instruction with dest=M (instruction[3])
-    And(a=isCInst, b=instruction[3], out=writeM);
+    // writeM asserted on C-instruction with d3 (instruction[3])
+    And(a=isC, b=instruction[3], out=writeM);
 
-    // Jump logic: evaluate condition based on zr and ng flags
+    // Jump condition evaluation
     Or(a=zr, b=ng, out=zrOrNg);
     Not(in=zrOrNg, out=pos);
-    And(a=instruction[2], b=ng,  out=jlt);   // JLT: jump if ng (negative)
-    And(a=instruction[1], b=zr,  out=jeq);   // JEQ: jump if zr (zero)
-    And(a=instruction[0], b=pos, out=jgt);   // JGT: jump if pos (positive)
-    Or(a=jlt, b=jeq, out=jle);
-    Or(a=jle, b=jgt, out=jumpCond);
-    And(a=isCInst, b=jumpCond, out=pcLoad);
 
-    // Program Counter: loads from A-register on jump, increments otherwise
-    PC(in=aRegOut, load=pcLoad, inc=true, reset=reset, out[0..14]=pc);
+    And(a=instruction[2], b=ng,  out=jlt);
+    And(a=instruction[1], b=zr,  out=jeq);
+    And(a=instruction[0], b=pos, out=jgt);
+
+    Or(a=jlt, b=jeq, out=jle);
+    Or(a=jle, b=jgt, out=jmpCond);
+    And(a=isC, b=jmpCond, out=pcLoad);
+
+    // Program Counter
+    PC(in=aOut, load=pcLoad, inc=true, reset=reset, out[0..14]=pc);
 }

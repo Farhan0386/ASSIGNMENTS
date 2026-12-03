@@ -1,8 +1,0 @@
-Test Run Log for ComputerAdd.tst
-Target HDL: CPU.hdl, Memory.hdl, Computer.hdl
-Status: End of script - Comparison ended successfully
-HEADER: Component: Computer.hdl (Program: Add.hack)
-Execution: Computes R0 = 2 + 3
-Cycles Simulated: 50
-RAM Verification: RAM[0] = 5 at completion.
-Result: Program completed successfully. 0 mismatches.
